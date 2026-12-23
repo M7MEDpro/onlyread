@@ -700,14 +700,16 @@ async function addSite(): Promise<void> {
   if (!Array.isArray(r)) { addNote(r.error, 'err', 'browser'); return; }
   addInput.value = '';
   // A host a verified site covers switches that site on rather than adding a copy: say so.
-  const h = host.toLowerCase().replace(/^www\./, '');
+  const rawHost = host.toLowerCase();
+  let h: string;
+  try { h = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(rawHost) ? rawHost : `https://${rawHost}`).hostname.replace(/^www\./, ''); } catch { h = rawHost.replace(/^www\./, ''); }
   const covered = r.find((s) => s.builtin && s.domains.some((d) => h === d || h.endsWith(`.${d}`) || d.endsWith(`.${h}`)));
   const id = covered?.id ?? h;
-  const already = before.some((s) => s.id === id && !s.account && (!s.builtin || s.enabled));
-  if (already) addNote(`${host} is already guarded. Nothing changed.`, '', 'browser');
-  else if (covered) addNote(`${host} is covered by ${covered.name}, a verified site. It is switched on.`, 'ok', 'browser');
+  const already = before.some((s) => s.id === id && !s.account && s.enabled);
   // In Pro mode the row sliding in says it: no words.
-  else if (pro) addNote('', '', 'browser');
+  if (pro) addNote('', '', 'browser');
+  else if (already) addNote(`${host} is already guarded. Nothing changed.`, '', 'browser');
+  else if (covered) addNote(`${host} is covered by ${covered.name}, a verified site. It is switched on.`, 'ok', 'browser');
   else addNote(`${host} added. It is guarded by the AI judge alone.`, '', 'browser');
   const added = document.querySelector<HTMLElement>(`.site-row[data-id="${CSS.escape(id)}"]`);
   if (added) { added.classList.add('enter'); added.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }); }
